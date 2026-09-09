@@ -50,6 +50,9 @@ dataset2maxlen = {
     "repobench-p": 64,
 }
 
+# LongBench's own prompts, kept for reference only -- NOT applied. The Xnhyacinth mirror
+# already ships these rendered into its `context`/`question`/`answer_prefix` columns; see
+# the note next to raw_doc_to_text below.
 dataset2prompt = {
     "narrativeqa": "You are given a story, which can be either a novel or a movie script, and a question. Answer the question asconcisely as you can, using a single phrase if possible. Do not provide any explanation.\n\nStory: {context}\n\nNow, answer the question based on the story asconcisely as you can, using a single phrase if possible. Do not provide any explanation.\n\nQuestion: {question}\n\nAnswer:",
     "qasper": 'You are given a scientific article and a question. Answer the question as concisely as you can, using a single phrase or sentence if possible. If the question cannot be answered based on the information in the article, write "unanswerable". If the question is a yes/no question, answer "yes", "no", or "unanswerable". Do not provide any explanation.\n\nArticle: {context}\n\n Answer the question based on the above article as concisely as you can, using a single phrase or sentence if possible. If the question cannot be answered based on the information in the article, write "unanswerable". If the question is a yes/no question, answer "yes", "no", or "unanswerable". Do not provide any explanation.\n\nQuestion: {question}\n\nAnswer:',
@@ -184,12 +187,20 @@ if __name__ == "__main__":
             # We'll handle the until value directly in the template
         }
 
-        raw_doc_to_text = (
-            dataset2prompt[df]
-            .replace("\n", "\\n")
-            .replace('"', '\\"')
-            .replace("{", "{{")
-            .replace("}", "}}")
+        # The Xnhyacinth/LongBench mirror does NOT ship LongBench's raw fields: it ships
+        # PRE-RENDERED prompts. Its `context` column already contains the instruction
+        # preamble from dataset2prompt, `question` is the tail, and `answer_prefix` is the
+        # answer cue. So the prompt is a straight concatenation of the mirror's own columns.
+        #
+        # Applying dataset2prompt on top of that mirror -- which is what this generator used
+        # to do -- duplicates the instruction and drops answer_prefix entirely. Verified
+        # against LongBench's config/dataset2prompt.json: concatenation reproduces its prompt
+        # byte for byte on every document of all 21 subtasks.
+        #
+        # triviaqa and samsum are the two exceptions: their answer cue ("Answer:" /
+        # "Summary:") already ends `question`, so appending answer_prefix would duplicate it.
+        raw_doc_to_text = "{{context}}{{question}}" + (
+            "" if df in ("triviaqa", "samsum") else "{{answer_prefix}}"
         )
         metric_list = [
             {
@@ -211,7 +222,7 @@ if __name__ == "__main__":
             "generation_kwargs": generation_kwargs,
             "has_newline": has_newline,  # Add the flag to the template context
             "metric_list": metric_list,
-            "metadata": {"version": "5.0"},
+            "metadata": {"version": "6.0"},
         }
 
         # Render template

@@ -26,6 +26,15 @@ Homepage: `https://github.com/THUDM/LongBench`
     pages = "3119--3137",
 }
 ```
+> [!IMPORTANT]
+> `Xnhyacinth/LongBench` does not ship LongBench's raw fields — it ships **pre-rendered**
+> prompts. Its `context` column already contains the instruction preamble from LongBench's
+> `config/dataset2prompt.json`, `question` is the tail, and `answer_prefix` is the answer cue
+> (`"Type:"`, `"Next line of code:\n"`, `"Answer:"`, ...). The prompt is therefore just
+> `{{context}}{{question}}{{answer_prefix}}` — applying `dataset2prompt` on top of it would
+> duplicate the instruction and drop the cue. `triviaqa` and `samsum` are the two exceptions:
+> their cue already ends `question`, so they omit `answer_prefix`.
+
 > [!NOTE]
 > The original implementation suggest not to use `chat_template` for these tasks for instruct models (with add_bos_token=True but model dependent):
 > - longbench_fewshot
